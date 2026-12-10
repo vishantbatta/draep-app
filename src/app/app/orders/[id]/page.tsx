@@ -468,7 +468,7 @@ function OrderLoadingSkeleton() {
 // Preview amount for the pay-choice sheet (mirrors BE
 // settings.prepay_discount_rupees); the authoritative discount always comes
 // back on the order's source="prepay" adjustment row.
-const PREPAY_DISCOUNT_PREVIEW = 100;
+const PREPAY_DISCOUNT_PREVIEW = 50;
 
 export default function OrderDetailPage() {
   // useSearchParams (?placed=1) needs a Suspense boundary during prerender;
@@ -1301,7 +1301,7 @@ function OrderDetailContent() {
   /* ── COD flag + prepay discount ──────────────────────────────────────────── */
   // COD is a zero-amount flag row (source="cod"; legacy ₹50-fee rows keep
   // their amount and still read here). The prepay discount
-  // (source="prepay", −₹100) is banked server-side by the first online
+  // (source="prepay", −₹50) is banked server-side by the first online
   // capture; until then it is offered on every pay CTA while the order is
   // pre-delivery, unpaid enough and no row exists.
   const codAdj = detail.adjustments.find((a) => a.source === "cod") ?? null;
@@ -2665,7 +2665,7 @@ function OrderDetailContent() {
       />
 
       {/* Pay-method choice — Pay opens this on a fresh unpaid order. Online
-          banks the ₹100 prepay discount at capture; Cash on Delivery
+          banks the ₹50 prepay discount at capture; Cash on Delivery
           confirms the booking right away at no extra cost (the discount
           stays on offer until delivery or until it's banked). */}
       <BottomSheet
