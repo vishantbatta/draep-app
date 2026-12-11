@@ -1,12 +1,13 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   fetchAll,
   getLabel,
   listMeasurementLinks,
   updateTablePriorityOrder,
+  uploadDesignImage,
   type EntityMeasurementLink,
 } from "@/lib/admin-api";
 import {
@@ -1015,6 +1016,9 @@ function MetricFormModal({
   const [urlsText, setUrlsText] = useState(
     Array.isArray(d?.asset_urls) ? d!.asset_urls.join("\n") : "",
   );
+  const [uploadingImages, setUploadingImages] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const assetFileRef = useRef<HTMLInputElement>(null);
   const [labelRows, setLabelRows] = useState<LangRow[]>(() => {
     const rows = dictToLangRows(d?.labels ?? null);
     if (!rows.some((r) => r.lang === "en")) rows.unshift(newLangRow("en"));
@@ -1033,6 +1037,28 @@ function MetricFormModal({
   function parseUrls(text: string): string[] | null {
     const trimmed = text.split("\n").map((l) => l.trim()).filter(Boolean);
     return trimmed.length > 0 ? trimmed : null;
+  }
+
+  /** Upload picked photos via the generic image host and append each hosted
+   *  URL as a new line of the Asset URLs textarea. */
+  async function handleUploadImages(files: FileList | null) {
+    if (!files || files.length === 0) return;
+    setUploadError(null);
+    setUploadingImages(true);
+    try {
+      const hosted: string[] = [];
+      for (const f of Array.from(files)) {
+        hosted.push(await uploadDesignImage(f));
+      }
+      setUrlsText((prev) =>
+        prev.trim() ? `${prev.replace(/\s+$/, "")}\n${hosted.join("\n")}` : hosted.join("\n"),
+      );
+    } catch (e) {
+      setUploadError(e instanceof Error ? e.message : "Upload failed");
+    } finally {
+      setUploadingImages(false);
+      if (assetFileRef.current) assetFileRef.current.value = "";
+    }
   }
 
   async function handleSubmit() {
@@ -1156,6 +1182,43 @@ function MetricFormModal({
             rows={3}
           />
         </Field>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => assetFileRef.current?.click()}
+            disabled={uploadingImages}
+            className="tap flex shrink-0 items-center gap-1 rounded-pill border border-hairline-strong bg-chalk-white px-3 py-1.5 text-[11px] font-medium text-ink-navy transition hover:bg-mist-navy disabled:cursor-wait disabled:opacity-60"
+          >
+            {uploadingImages ? (
+              <>
+                <svg className="h-3 w-3 animate-spin" viewBox="0 0 16 16" fill="none">
+                  <circle cx="8" cy="8" r="6.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeDasharray="10 30" />
+                </svg>
+                Uploading…
+              </>
+            ) : (
+              <>
+                <svg className="h-3 w-3" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
+                  <path d="M8 11V3M8 3L4.5 6.5M8 3l3.5 3.5" strokeLinecap="round" strokeLinejoin="round" />
+                  <path d="M2.5 11v1.5a1.5 1.5 0 001.5 1.5h8a1.5 1.5 0 001.5-1.5V11" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+                Upload photos
+              </>
+            )}
+          </button>
+          <span className="text-[11px] text-muted">JPG / PNG / WebP · max 12 MB — appended above</span>
+          <input
+            ref={assetFileRef}
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            multiple
+            className="hidden"
+            onChange={(e) => void handleUploadImages(e.target.files)}
+          />
+        </div>
+        {uploadError && (
+          <p className="text-[11px] text-red-600">{uploadError}</p>
+        )}
 
         {/* ─── Entity attachments (drives the captain checklist) ──────────── */}
         {mode === "edit" && d?.id && <MetricEntityLinksSection metricId={d.id} />}

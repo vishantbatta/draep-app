@@ -13,16 +13,19 @@
  *    pipeline (prompt writer → image model) with loading states and the
  *    last prompt.
  *  - AssetImageGrid: renders asset_urls as images; each image can be
- *    removed or regenerated in place. AddAssetUrlInput: paste a URL.
+ *    removed or regenerated in place. AddAssetUrlInput: paste a URL or
+ *    upload image files (hosted via /admin/design-ai/upload; the returned
+ *    URL is appended to the same asset_urls list).
  *
  * All of these only touch local form state — nothing reaches the DB until
  * the form's Save button is pressed.
  */
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   aiDescribe,
   aiGenerateImage,
+  uploadDesignImage,
   type AiEntityType,
 } from "@/lib/admin-api";
 
@@ -301,10 +304,18 @@ export function AssetImageGrid({
   );
 }
 
-// ─── Manual URL input under the gallery ─────────────────────────────────────
+// ─── Manual URL input / photo upload under the gallery ──────────────────────
 
+/**
+ * Paste an image URL, or pick local photo files that get hosted via
+ * POST /admin/design-ai/upload (JPG / PNG / WebP, 12 MB cap) — the hosted
+ * URL of each upload lands in the same asset_urls list via onAdd.
+ */
 export function AddAssetUrlInput({ onAdd }: { onAdd: (url: string) => void }) {
   const [value, setValue] = useState("");
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
 
   function add() {
     const v = value.trim();
@@ -313,28 +324,80 @@ export function AddAssetUrlInput({ onAdd }: { onAdd: (url: string) => void }) {
     setValue("");
   }
 
+  async function handleFiles(files: FileList | null) {
+    if (!files || files.length === 0) return;
+    setUploadError(null);
+    setUploading(true);
+    try {
+      for (const f of Array.from(files)) {
+        onAdd(await uploadDesignImage(f));
+      }
+    } catch (e) {
+      setUploadError(e instanceof Error ? e.message : "Upload failed");
+    } finally {
+      setUploading(false);
+      if (fileRef.current) fileRef.current.value = "";
+    }
+  }
+
   return (
-    <div className="mt-2 flex items-center gap-2">
-      <input
-        type="text"
-        value={value}
-        onChange={(e) => setValue(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") {
-            e.preventDefault();
-            add();
-          }
-        }}
-        placeholder="Paste an existing image URL…"
-        className="min-w-0 flex-1 rounded-card border border-hairline-strong bg-chalk-white px-3 py-2 text-[13px] text-ink outline-none focus:border-ink-navy"
-      />
-      <button
-        type="button"
-        onClick={add}
-        className="tap shrink-0 rounded-pill border border-hairline-strong px-3 py-1.5 text-[11px] font-medium text-ink-navy transition hover:bg-mist-navy"
-      >
-        Add URL
-      </button>
+    <div className="mt-2">
+      <div className="flex items-center gap-2">
+        <input
+          type="text"
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              add();
+            }
+          }}
+          placeholder="Paste an existing image URL…"
+          className="min-w-0 flex-1 rounded-card border border-hairline-strong bg-chalk-white px-3 py-2 text-[13px] text-ink outline-none focus:border-ink-navy"
+        />
+        <button
+          type="button"
+          onClick={add}
+          className="tap shrink-0 rounded-pill border border-hairline-strong px-3 py-1.5 text-[11px] font-medium text-ink-navy transition hover:bg-mist-navy"
+        >
+          Add URL
+        </button>
+        <button
+          type="button"
+          onClick={() => fileRef.current?.click()}
+          disabled={uploading}
+          className="tap flex shrink-0 items-center gap-1 rounded-pill border border-hairline-strong bg-chalk-white px-3 py-1.5 text-[11px] font-medium text-ink-navy transition hover:bg-mist-navy disabled:cursor-wait disabled:opacity-60"
+        >
+          {uploading ? (
+            <>
+              <svg className="h-3 w-3 animate-spin" viewBox="0 0 16 16" fill="none">
+                <circle cx="8" cy="8" r="6.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeDasharray="10 30" />
+              </svg>
+              Uploading…
+            </>
+          ) : (
+            <>
+              <svg className="h-3 w-3" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
+                <path d="M8 11V3M8 3L4.5 6.5M8 3l3.5 3.5" strokeLinecap="round" strokeLinejoin="round" />
+                <path d="M2.5 11v1.5a1.5 1.5 0 001.5 1.5h8a1.5 1.5 0 001.5-1.5V11" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+              Upload photos
+            </>
+          )}
+        </button>
+        <input
+          ref={fileRef}
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          multiple
+          className="hidden"
+          onChange={(e) => void handleFiles(e.target.files)}
+        />
+      </div>
+      {uploadError && (
+        <p className="mt-1.5 text-[11px] text-red-600">{uploadError}</p>
+      )}
     </div>
   );
 }
