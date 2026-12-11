@@ -656,21 +656,24 @@ export const strings = {
     introEyebrow: "Now choose your",
     introEyebrowExtras: "Up next",
     done: "Done",
-    // Final CTA on the extras step + completion view
-    finalCta: "Generate Blouse",
+    // Final CTA on the extras step + completion view — the garment name
+    // comes from the catalog entry being designed, never a hardcoded one.
+    finalCta: (garment: string) => `Generate ${garment}`,
     aiPreviewCta: "AI Preview",
     orderNowCta: "Order Now",
-    finalTitle: "Your blouse is ready",
+    finalTitle: (garment: string) => `Your ${garment} is ready`,
     finalBody: "Every choice you made is reflected in the previews above.",
     finalKeepEditing: "Keep editing",
     finalDone: "Back to library",
-    // AI render of the finished blouse (front / back / side)
-    renderLoading: "Rendering your blouse…",
+    // AI render of the finished garment (front / back / side)
+    renderViewsCaption: (garment: string) =>
+      `Every choice you made, in one render showing your ${garment} from the front, back and side.`,
+    renderLoading: (garment: string) => `Rendering your ${garment}…`,
     renderFailed: "We couldn't render the preview images.",
     renderMissed: "Didn't render",
     renderRetry: "Retry",
-    finalIndicativeNote:
-      "This preview is indicative only — your blouse will be stitched on the selections you made. You can review them on the order page.",
+    finalIndicativeNote: (garment: string) =>
+      `This preview is indicative only — your ${garment} will be stitched on the selections you made. You can review them on the order page.`,
     regenerate: "Regenerate",
     completeOrder: "Complete Order",
     // Pricing shown alongside options and as a running total
@@ -678,7 +681,7 @@ export const strings = {
     nextCta: "Next",
     priceTaxNote: "including taxes",
     priceSheetTitle: "Price breakdown",
-    priceBaseLine: "Base blouse",
+    priceBaseLine: (garment: string) => `Base ${garment}`,
     priceSheetNote:
       "Estimate for your selections — the final price is confirmed when you book.",
     regenTitle: "Refine the render",

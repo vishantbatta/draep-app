@@ -92,6 +92,7 @@ import {
 } from "@/lib/myod-steps";
 import { formatPrice } from "@/lib/pricing";
 import { strings } from "@/lib/strings";
+import { garmentLabel } from "@/components/myod/GarmentPicker";
 import { track } from "@/lib/analytics";
 import type { GarmentTreeOut, OpenOrder } from "@/types/api";
 
@@ -297,6 +298,10 @@ export function MyodSheet({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const [tree, setTree] = useState<GarmentTreeOut | null>(null);
+  // Garment display name — same label the picker showed. Feeds every
+  // garment-specific copy (completion title, render notes, price
+  // breakdown) so a kurti design never reads "blouse".
+  const garmentName = tree ? garmentLabel(tree) : "";
   // Every step the catalog defines — pricing, the render config and photo
   // requirements always see the whole design. `steps` is what the user
   // walks: the same list, or the host's subset in gap-filling mode.
@@ -1357,6 +1362,7 @@ export function MyodSheet({
       {finished && (
         <>
           <CompletionPage
+            garmentName={garmentName}
             views={renderViews}
             phase={renderPhase}
             errorMessage={renderPhase === "error" ? renderError : null}
@@ -1385,6 +1391,7 @@ export function MyodSheet({
       <PriceBreakdownSheet
         open={priceSheetOpen}
         onClose={() => setPriceSheetOpen(false)}
+        garmentName={garmentName}
         base={priceBreakdown.base}
         lines={priceBreakdown.lines}
         total={priceBreakdown.total}
@@ -1459,12 +1466,15 @@ function OptionPrice({ price }: { price: number | undefined }) {
 function PriceBreakdownSheet({
   open,
   onClose,
+  garmentName,
   base,
   lines,
   total,
 }: {
   open: boolean;
   onClose: () => void;
+  /** Catalog name of the garment — names the base price line. */
+  garmentName: string;
   base: number;
   lines: MyodPriceLine[];
   total: number;
@@ -1473,7 +1483,9 @@ function PriceBreakdownSheet({
     <BottomSheet open={open} onClose={onClose} title={strings.myod.priceSheetTitle}>
       <div className="flex flex-col gap-3 pb-8 pt-2">
         <div className="flex items-baseline justify-between gap-3">
-          <span className="text-body text-ink-navy">{strings.myod.priceBaseLine}</span>
+          <span className="text-body text-ink-navy">
+            {strings.myod.priceBaseLine(garmentName || "garment")}
+          </span>
           <span className="font-mono text-body font-semibold text-ink-navy">
             {formatPrice(base)}
           </span>
@@ -1567,6 +1579,7 @@ function mergeRenderViews(
  * no need to redo the SVG generate pass).
  */
 function CompletionPage({
+  garmentName,
   views,
   phase,
   errorMessage,
@@ -1578,6 +1591,8 @@ function CompletionPage({
   onKeepEditing,
   onRegenerate,
 }: {
+  /** Catalog name of the garment being previewed — names every string. */
+  garmentName: string;
   views: MyodRenderView[];
   phase: "idle" | "rendering" | "done" | "error";
   /** Server-supplied reason (e.g. quota 503) — shown instead of the generic line. */
@@ -1638,7 +1653,7 @@ function CompletionPage({
               MYOD
             </span>
             <h1 className="truncate font-heading text-h3 font-semibold leading-tight text-chalk-white">
-              {strings.myod.finalTitle}
+              {strings.myod.finalTitle(garmentName || "garment")}
             </h1>
           </div>
         </div>
@@ -1655,15 +1670,14 @@ function CompletionPage({
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
         <div className="flex min-h-0 w-full flex-1 flex-col gap-3 px-4 pb-6 pt-4">
           <p className="text-center text-caption leading-snug text-muted">
-            Every choice you made, in one render showing your blouse from the
-            front, back and side.
+            {strings.myod.renderViewsCaption(garmentName || "garment")}
           </p>
           {/* The AI render is a visual estimate — the stitched garment
               follows the recorded selections, not the image itself. */}
           <div className="flex w-full items-start gap-2 rounded-card border border-warning-border bg-warning-bg px-3 py-2 text-left">
             <Sparkles size={14} className="mt-0.5 flex-none text-warning" />
             <p className="text-caption leading-snug text-warning-text">
-              {strings.myod.finalIndicativeNote}
+              {strings.myod.finalIndicativeNote(garmentName || "garment")}
             </p>
           </div>
           {phase === "error" ? (
@@ -1695,7 +1709,7 @@ function CompletionPage({
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={sheet.url}
-                      alt="Front, back and side views of the blouse"
+                      alt={`Front, back and side views of the ${garmentName || "garment"}`}
                       className="h-full w-full object-contain"
                       draggable={false}
                     />
@@ -1719,7 +1733,7 @@ function CompletionPage({
                   <div className="flex h-full w-full flex-col items-center justify-center gap-2">
                     <BrandSpinner size={22} />
                     <span className="text-caption text-muted">
-                      {strings.myod.renderLoading}
+                      {strings.myod.renderLoading(garmentName || "garment")}
                     </span>
                   </div>
                 )}
@@ -1794,7 +1808,7 @@ function CompletionPage({
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={sheet.url}
-              alt="Front, back and side views of the blouse, full size"
+              alt={`Front, back and side views of the ${garmentName || "garment"}, full size`}
               className="max-h-full max-w-full rounded-card object-contain"
             />
           </div>

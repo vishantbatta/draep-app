@@ -12,7 +12,13 @@ import { formatPrice } from "@/lib/pricing";
 import { strings } from "@/lib/strings";
 import type { GarmentListItem } from "@/types/api";
 
-export function garmentLabel(g: GarmentListItem): string {
+/** Garment display name from labels / slug / id. Structural so both
+ *  GarmentListItem (picker) and GarmentTreeOut (configurator) fit. */
+export function garmentLabel(g: {
+  id: string;
+  slug: string | null;
+  labels: Record<string, string> | null;
+}): string {
   return g.labels?.en ?? Object.values(g.labels ?? {})[0] ?? g.slug ?? g.id;
 }
 
