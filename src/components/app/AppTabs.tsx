@@ -5,8 +5,10 @@
  *
  * Each tab is a real URL so they're deeplinkable:
  *
- *   /app/explore  → the design library for blouses (LibraryBrowser, shared
- *                   with the standalone /library page).
+ *   /app/explore  → the Explore redesign review (ExplorePlayground): the
+ *                   current library page (LibraryBrowser, shared with the
+ *                   standalone /library page) plus four redesign concepts
+ *                   V1–V4 behind a switcher; a winner then mounts directly.
  *   /app/create   → two paths: build the design yourself (the MYOD
  *                   configurator) or share photos of a design and let the
  *                   AI prefill the order (auto-design).
@@ -31,7 +33,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
 
-import { LibraryBrowser } from "@/components/library/LibraryBrowser";
+import { ExplorePlayground } from "@/components/explore/ExplorePlayground";
 import { AutoDesignFlow, type AutoDesignHeader } from "@/components/auto-design/AutoDesignFlow";
 import { GarmentPicker } from "@/components/myod/GarmentPicker";
 import { MyodSheet, type HostedStep } from "@/components/myod/MyodSheet";
@@ -125,7 +127,10 @@ export function AppTabs() {
       <div className="min-h-0 flex-1 overflow-hidden">
         {visited.includes("explore") && (
           <div className={active === "explore" ? "h-full" : "hidden"}>
-            <LibraryBrowser />
+            {/* Explore redesign review: the switcher hosts the current page
+                (untouched) plus the four redesign concepts V1–V4. Once a
+                winner ships, mount it here directly. */}
+            <ExplorePlayground />
           </div>
         )}
         {visited.includes("create") && (
@@ -279,6 +284,18 @@ function CreateTab() {
   const [picked, setPicked] = useState<GarmentListItem | null>(null);
   const canPick = (garments?.length ?? 0) > 1;
 
+  // Deep links from Explore (?garment=<slug> / ?mode=auto) — read once,
+  // client-side, during first render. useSearchParams would force a
+  // Suspense boundary around the whole shell, so the raw URL is parsed.
+  const deepLinkRef = useRef<{ garment: string | null; mode: string | null } | null>(null);
+  if (deepLinkRef.current === null && typeof window !== "undefined") {
+    const params = new URLSearchParams(window.location.search);
+    deepLinkRef.current = {
+      garment: params.get("garment"),
+      mode: params.get("mode"),
+    };
+  }
+
   const loadGarments = useCallback(async () => {
     setGarments(null);
     setGarmentsError(null);
@@ -287,6 +304,18 @@ function CreateTab() {
       const items = list.items ?? [];
       setGarments(items);
       if (items.length === 1) setPicked(items[0]);
+      // A deep-linked garment skips the picker (and the chooser) entirely;
+      // ?mode=auto lands on the photo-driven flow.
+      const want = deepLinkRef.current;
+      if (want?.garment) {
+        const match = items.find((g) => g.slug === want.garment || g.id === want.garment);
+        if (match) {
+          setPicked(match);
+          setMode("myod");
+          return;
+        }
+      }
+      if (want?.mode === "auto") setMode("auto");
     } catch (err) {
       setGarmentsError(
         err instanceof Error ? err.message : strings.myod.pickerEmpty,

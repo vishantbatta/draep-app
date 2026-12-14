@@ -58,6 +58,15 @@ export function ChevronDown(props: IconProps) {
   );
 }
 
+export function Search(props: IconProps) {
+  return (
+    <svg {...svg(props)}>
+      <circle cx="11" cy="11" r="7" />
+      <path d="M20 20l-3.2-3.2" />
+    </svg>
+  );
+}
+
 /** Sliders — the "filters" affordance (three rails with offset handles). */
 export function Tune(props: IconProps) {
   return (

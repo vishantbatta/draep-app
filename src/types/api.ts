@@ -686,6 +686,10 @@ export interface LibraryListItemOut {
   occasions: string[] | null;
   ideal_body_types: string[] | null;
   hero_image_url: string | null;
+  /** Which garment this design is for — the browse grid mixes garments. */
+  garment_id: string | null;
+  garment_slug: string | null;
+  garment_label: string | null;
   /** As-configured price (live). Not a "from" — honest total. */
   price: number;
 }
@@ -751,6 +755,8 @@ export interface LibraryListParams {
   variation_type?: string[];
   addon?: string[];
   addon_variation?: string[];
+  /** Garment slugs — narrow the browse grid to specific garments. */
+  garment?: string[];
   limit?: number;
   cursor?: string;
 }
@@ -813,5 +819,7 @@ export interface LibraryFacetsOut {
   occasions: FacetCountOut[];
   body_types: FacetCountOut[];
   celebrities: FacetCountOut[];
+  /** Garments with published designs (value = slug) — the chip row. */
+  garments: FacetCountOut[];
   catalog: PickerTreeOut;
 }

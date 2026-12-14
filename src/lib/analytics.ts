@@ -48,7 +48,20 @@ export type AnalyticsEvent =
     }
   | { event: "tryon_refined"; instruction: string }
   // MYOD (Make Your Own Draep) funnel
-  | { event: "myod_opened"; source: "library" | "style" | "app_create_tab" }
+  | {
+      event: "myod_opened";
+      source:
+        | "library"
+        | "style"
+        | "app_create_tab"
+        // Explore redesign variants (review prototypes)
+        | "explore_v1_garment_circle"
+        | "explore_v2_banner"
+        | "explore_v3_garment_tile"
+        | "explore_v3_auto_card"
+        | "explore_v4_header"
+        | "explore_v4_floating_cta";
+    }
   | { event: "myod_started"; instruction: string }
   | { event: "myod_succeeded" }
   | { event: "myod_failed"; error?: string }

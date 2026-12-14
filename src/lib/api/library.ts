@@ -29,6 +29,7 @@ const ARRAY_KEYS = [
   "variation_type",
   "addon",
   "addon_variation",
+  "garment",
 ] as const;
 
 export function listLibrary(params: LibraryListParams = {}): Promise<LibraryListOut> {

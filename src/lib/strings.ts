@@ -45,7 +45,7 @@ export const strings = {
     buildCta: "Build from scratch",
     or: "or",
     libraryHeading: "Choose from our library",
-    librarySubheading: "Handpicked blouse designs — tap any to make it yours.",
+    librarySubheading: "Handpicked designs — tap any to make it yours.",
     filterAll: "All",
     loadingLibrary: "Loading the library…",
     loadingMore: "Loading more designs…",
@@ -568,6 +568,45 @@ export const strings = {
     // Errors
     errorTitle: "Couldn't generate that",
     errorRetry: "Try again",
+  },
+
+  // /app Explore redesign — four review variants (V1–V4) mounted behind the
+  // ExplorePlayground switcher in components/explore. Voice follows Brand
+  // Book §3.6: confident, warm, sentence case.
+  explore: {
+    // Shared
+    designsCount: (n: number) => `${n} designs`,
+    viewAll: "View all",
+    fromPrice: (n: number) => `from ₹${n.toLocaleString("en-IN")}`,
+    // V1 — Boutique Feed (marketplace home: search → garments → edits → grid)
+    feedSearchPlaceholder: "Search designs, celebrities, occasions…",
+    feedGarmentsTitle: "What will you stitch today?",
+    feedEditsTitle: "Shop the edit",
+    feedEditsSub: "Curated for where you're headed",
+    feedClosetTitle: "Celebrity closet",
+    feedClosetSub: "Recreate a look they wore",
+    // V2 — Lookbook (editorial: featured carousel → edits → spotlights)
+    lookbookEyebrow: "The Draep Atelier",
+    lookbookHeadline: "Find the one.",
+    lookbookSub: "Blouses, kurtis, sarees — cut to your measure.",
+    lookbookEditsTitle: "The Edits",
+    lookbookSpotlightTitle: "Worn by icons",
+    lookbookSpotlightSub: "Celebrity looks, stitched for you",
+    lookbookGridTitle: "Every design",
+    lookbookCtaTitle: "Can't find it? Design it.",
+    lookbookCtaBody: "Dial in every detail — our tailors cut it to your measure.",
+    lookbookCtaButton: "Start designing",
+    // V3 — Studio (creator-first: garments lead, library supports)
+    studioEyebrow: "The studio",
+    studioHeadline: "What are we stitching today?",
+    studioAutoTitle: "Have a photo of a design?",
+    studioAutoBody: "Upload it — our AI reads the details and drafts your order.",
+    studioAutoBadge: "New",
+    studioLibraryTitle: "Or start from a design",
+    // V4 — Discovery Board (Pinterest-style visual feed)
+    boardHeadline: "Explore designs",
+    boardSub: "Tap a look to make it yours",
+    boardFloatingCta: "Design your own",
   },
 
   // /app/create — the first screen: build it yourself (MYOD) or share

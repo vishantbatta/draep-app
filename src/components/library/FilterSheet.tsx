@@ -45,6 +45,8 @@ export interface LibraryFilters {
   variation_type: string[];
   addon: string[];
   addon_variation: string[];
+  /** Garment slugs — the browse grid mixes garments; set by the chip row. */
+  garment: string[];
 }
 
 export const EMPTY_FILTERS: LibraryFilters = {
@@ -55,6 +57,7 @@ export const EMPTY_FILTERS: LibraryFilters = {
   variation_type: [],
   addon: [],
   addon_variation: [],
+  garment: [],
 };
 
 /** The three upfront-pill sections — each opens its own quick sheet. */
@@ -75,7 +78,8 @@ export function countFilters(f: LibraryFilters): number {
     f.variation.length +
     f.variation_type.length +
     f.addon.length +
-    f.addon_variation.length
+    f.addon_variation.length +
+    f.garment.length
   );
 }
 
