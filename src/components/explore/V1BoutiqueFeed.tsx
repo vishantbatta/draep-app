@@ -198,7 +198,7 @@ export function V1BoutiqueFeed() {
                             <Sparkle size={20} className="text-muted" />
                           )}
                         </span>
-                        <span className="w-full truncate text-center text-[11px] font-semibold text-ink-navy">
+                        <span className="line-clamp-2 h-7 w-full text-center text-[11px] font-semibold leading-tight text-ink-navy">
                           {label}
                         </span>
                         {g.base_price != null && (
