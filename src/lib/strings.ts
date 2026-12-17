@@ -570,9 +570,8 @@ export const strings = {
     errorRetry: "Try again",
   },
 
-  // /app Explore redesign — four review variants (V1–V4) mounted behind the
-  // ExplorePlayground switcher in components/explore. Voice follows Brand
-  // Book §3.6: confident, warm, sentence case.
+  // /app Explore home (components/explore V1 Boutique Feed). Voice follows
+  // Brand Book §3.6: confident, warm, sentence case.
   explore: {
     // Shared
     designsCount: (n: number) => `${n} designs`,

@@ -5,10 +5,9 @@
  *
  * Each tab is a real URL so they're deeplinkable:
  *
- *   /app/explore  → the Explore redesign review (ExplorePlayground): the
- *                   current library page (LibraryBrowser, shared with the
- *                   standalone /library page) plus four redesign concepts
- *                   V1–V4 behind a switcher; a winner then mounts directly.
+ *   /app/explore  → the explore home: search, garment circles, occasion
+ *                   shops, celebrity rail and the design grid (V1 Boutique
+ *                   Feed; shelved variants V2–V4 live in components/explore).
  *   /app/create   → two paths: build the design yourself (the MYOD
  *                   configurator) or share photos of a design and let the
  *                   AI prefill the order (auto-design).
@@ -33,7 +32,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
 
-import { ExplorePlayground } from "@/components/explore/ExplorePlayground";
+import { V1BoutiqueFeed } from "@/components/explore/V1BoutiqueFeed";
 import { AutoDesignFlow, type AutoDesignHeader } from "@/components/auto-design/AutoDesignFlow";
 import { GarmentPicker } from "@/components/myod/GarmentPicker";
 import { MyodSheet, type HostedStep } from "@/components/myod/MyodSheet";
@@ -127,10 +126,7 @@ export function AppTabs() {
       <div className="min-h-0 flex-1 overflow-hidden">
         {visited.includes("explore") && (
           <div className={active === "explore" ? "h-full" : "hidden"}>
-            {/* Explore redesign review: the switcher hosts the current page
-                (untouched) plus the four redesign concepts V1–V4. Once a
-                winner ships, mount it here directly. */}
-            <ExplorePlayground />
+            <V1BoutiqueFeed />
           </div>
         )}
         {visited.includes("create") && (

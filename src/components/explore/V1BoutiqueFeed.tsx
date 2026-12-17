@@ -106,9 +106,15 @@ export function V1BoutiqueFeed() {
   return (
     <div className="mx-auto flex h-full w-full max-w-column flex-col bg-warm-sand">
       <div className="min-h-0 flex-1 overflow-y-auto">
-        {/* ── Search header ──────────────────────────────────────────── */}
-        <div className="px-4 pt-4">
-          <div className="relative">
+        {/* ── Brand + search header — the home opens on the mark ────── */}
+        <div className="flex items-center gap-3 px-4 pt-4">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/logo.png"
+            alt="draep"
+            className="h-7 w-auto flex-none"
+          />
+          <div className="relative min-w-0 flex-1">
             <Search
               size={16}
               className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted"
@@ -119,7 +125,7 @@ export function V1BoutiqueFeed() {
               onChange={(e) => setQuery(e.target.value)}
               placeholder={strings.explore.feedSearchPlaceholder}
               aria-label={strings.explore.feedSearchPlaceholder}
-              className="min-h-[44px] w-full rounded-pill border-[1.5px] border-hairline bg-chalk-white pl-10 pr-16 text-caption text-ink-navy placeholder:text-muted focus:border-navy-interactive focus:outline-none"
+              className="min-h-[40px] w-full rounded-pill border-[1.5px] border-hairline bg-chalk-white pl-10 pr-16 text-caption text-ink-navy placeholder:text-muted focus:border-navy-interactive focus:outline-none"
             />
             {searching && (
               <button
