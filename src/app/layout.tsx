@@ -35,7 +35,7 @@ export const metadata: Metadata = {
     template: `%s · ${strings.brand.name}`,
   },
   description:
-    "Design your custom blouse on the phone. A Style Captain visits your home to measure, then delivers and trials — fixes included.",
+    "Design your custom garment on the phone. A Measurement Captain visits your home to measure, then delivers and trials — fixes included.",
   applicationName: strings.brand.name,
   authors: [{ name: "Draep" }],
   manifest: "/manifest.webmanifest",

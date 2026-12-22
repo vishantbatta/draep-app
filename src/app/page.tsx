@@ -156,7 +156,7 @@ export default function LandingPage() {
           <div>
             <span className="mb-[22px] inline-flex items-center gap-[9px] rounded-pill bg-[var(--orange-fill)] px-[14px] py-[7px] font-mono text-[12.5px] font-semibold uppercase tracking-[0.06em] text-[var(--ember)]">
               <span className="h-[7px] w-[7px] rounded-full bg-[var(--draep-orange)]" />
-              At-home blouse tailoring · Bengaluru
+              At-home tailoring · Bengaluru
             </span>
             <h1 className="font-heading font-bold leading-[1.12] tracking-[-0.01em] text-[var(--ink-navy)] [font-size:clamp(40px,6vw,64px)]">
               Measured <span className="text-[var(--draep-orange)]">for you.</span>
@@ -164,9 +164,9 @@ export default function LandingPage() {
               Stitched to perfection.
             </h1>
             <p className="mt-[22px] mb-[32px] max-w-[30ch] text-[18px] leading-[1.55] text-[#3A5C8F] max-[860px]:max-w-none">
-              A trained Style Captain visits your home, measures you precisely,
-              and helps you design the perfect blouse. We handle the tailoring,
-              trials, and delivery — end to end.
+              A trained Measurement Captain visits your home, measures you
+              precisely, and helps you design the perfect garment. We handle
+              the tailoring, trials, and delivery — end to end.
             </p>
             <div className="flex flex-wrap items-center gap-[14px]">
               <Link
@@ -333,8 +333,8 @@ export default function LandingPage() {
               Bespoke, without leaving home
             </h2>
             <p className="mt-[16px] text-[17px] leading-[1.55] text-[#3A5C8F]">
-              Four simple steps. Zero guesswork. Your Style Captain does the
-              hard part.
+              Four simple steps. Zero guesswork. Your Measurement Captain does
+              the hard part.
             </p>
           </div>
           <div className="relative grid grid-cols-4 gap-[22px] max-[820px]:grid-cols-2 max-[820px]:gap-[30px] max-[460px]:grid-cols-1">
@@ -357,13 +357,13 @@ export default function LandingPage() {
               {
                 num: "02",
                 title: "Get measured",
-                body: "Your Style Captain measures you by SOP and helps you design your blouse.",
+                body: "Your Measurement Captain measures you by SOP and helps you design your garment.",
                 Icon: Ruler,
               },
               {
                 num: "03",
                 title: "We tailor it",
-                body: "A master tailor stitches your fabric to spec, with quality checks at every stage.",
+                body: "An experienced and trained tailor stitches your fabric to spec, with quality checks at every stage.",
                 Icon: Scissors,
               },
               {
@@ -526,7 +526,8 @@ export default function LandingPage() {
                 style={{ color: "rgba(255,255,255,.72)" }}
               >
                 Transparent pricing before you commit and a delivery date you
-                can hold us to — “ready Saturday,” not “soon.”
+                can hold us to — “ready Saturday,” not “soon.” Delivery in as
+                little as 48 hrs.
               </p>
             </div>
           </div>
@@ -549,10 +550,7 @@ export default function LandingPage() {
                 Simple, upfront pricing
               </div>
               <div className="my-[6px] font-heading font-bold leading-none text-[var(--ink-navy)] [font-size:clamp(38px,6vw,58px)]">
-                ₹749{" "}
-                <span className="text-[20px] font-semibold text-[#7C8AA5]">
-                  / blouse
-                </span>
+                ₹749
               </div>
               <p className="text-[14.5px] text-[#5A6B87]">
                 Starting price for a standard blouse stitch. Add-ons like
@@ -565,7 +563,7 @@ export default function LandingPage() {
                 "Free at-home measurement & styling",
                 "Pickup, trials & delivery included",
                 "Alterations until the fit is right",
-                "Serving Harlur, HSR, Sarjapur & Kasavanahalli",
+                "Serving Bengaluru",
               ].map((line) => (
                 <li
                   key={line}
@@ -600,7 +598,7 @@ export default function LandingPage() {
           aria-hidden="true"
         />
         <h2 className="relative mx-auto max-w-[16ch] font-heading font-bold [font-size:clamp(30px,5vw,46px)]">
-          Your perfect blouse is one message away
+          Your perfect outfit is one message away
         </h2>
         <p className="relative mx-auto mt-[18px] mb-[30px] max-w-[44ch] text-[17px] text-white/90">
           Book a free home visit today. We&apos;ll take it from there.
@@ -630,7 +628,7 @@ export default function LandingPage() {
         <div className="lp-wrap flex flex-wrap items-center justify-between gap-[20px]">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src="/tape-symbol.png"
+            src="/logo_alpha_icon.png"
             alt="draep"
             className="h-[42px] w-auto flex-none"
           />

@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "Draep — Stitch Your Wish",
     short_name: "draep",
     description:
-      "Design your custom blouse on the phone. A Style Captain visits your home to measure, then delivers and trials — fixes included.",
+      "Design your custom garment on the phone. A Measurement Captain visits your home to measure, then delivers and trials — fixes included.",
     // `start_url` is required for Chrome to consider the app installable at
     // all — without it beforeinstallprompt never fires (verified against a
     // known-installable control site). "/" launches every install at the
