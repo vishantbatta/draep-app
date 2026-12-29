@@ -38,6 +38,7 @@ import { GarmentPicker } from "@/components/myod/GarmentPicker";
 import { MyodSheet, type HostedStep } from "@/components/myod/MyodSheet";
 import { OrderStatusPills } from "@/components/order/OrderStatus";
 import { ScreenShell } from "@/components/layout/ScreenShell";
+import { ReferEarnCard } from "@/components/app/ReferEarnCard";
 import { Banner } from "@/components/ui/Banner";
 import { Button } from "@/components/ui/Button";
 import { MonoNumber } from "@/components/ui/MonoNumber";
@@ -833,6 +834,9 @@ function ProfileTab() {
           </Link>
         )}
       </header>
+
+      {/* Refer & Earn — renders nothing unless this customer can refer */}
+      {isLoggedIn && <ReferEarnCard />}
 
       {/* Anonymous → inline OTP login card */}
       {!isLoggedIn && (

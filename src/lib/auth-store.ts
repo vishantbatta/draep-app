@@ -15,9 +15,20 @@ import { persist, createJSONStorage } from "zustand/middleware";
 
 import { authApi } from "@/lib/api";
 import { setToken, clearToken, getToken } from "@/lib/api/client";
+import { clearReferral, referralTokenForLogin } from "@/lib/referral";
 import type { OtpVerifyOut, SessionOut, UserOut } from "@/types/api";
 
 const NINETY_DAYS_MS = 90 * 24 * 60 * 60 * 1000;
+
+export interface LoginOptions {
+  /**
+   * Send the invite saved on this device (Refer & Earn) and clear it after
+   * login. Default true. The walk-in login gate passes false: it runs on a
+   * device a Style Captain may have handed over, and a captain's own saved
+   * invite must never be linked to the customer logging in there.
+   */
+  sendReferral?: boolean;
+}
 
 interface AuthStoreState {
   token: string | null;
@@ -46,6 +57,7 @@ interface AuthStoreState {
     otp: string,
     countryCode?: string,
     orderId?: string | null,
+    options?: LoginOptions,
   ) => Promise<OtpVerifyOut>;
   // MSG91 widget login: swap the widget's verified one-time token for a session
   verifyOtpWidget: (
@@ -53,6 +65,7 @@ interface AuthStoreState {
     otpToken: string,
     countryCode?: string,
     orderId?: string | null,
+    options?: LoginOptions,
   ) => Promise<OtpVerifyOut>;
 
   // Session
@@ -143,8 +156,18 @@ export const useAuthStore = create<AuthStoreState>()(
         otp: string,
         countryCode = "+91",
         orderId?: string | null,
+        options?: LoginOptions,
       ) => {
-        const result = await authApi.verifyOtp(phone, otp, countryCode, orderId);
+        const sendReferral = options?.sendReferral ?? true;
+        const result = await authApi.verifyOtp(
+          phone,
+          otp,
+          countryCode,
+          orderId,
+          sendReferral ? referralTokenForLogin() : null,
+        );
+        // The invite has been used (or refused) server-side — forget it.
+        if (sendReferral) clearReferral();
         setToken(result.session_token);
         set({
           token: result.session_token,
@@ -166,8 +189,17 @@ export const useAuthStore = create<AuthStoreState>()(
         otpToken: string,
         countryCode = "+91",
         orderId?: string | null,
+        options?: LoginOptions,
       ) => {
-        const result = await authApi.verifyOtpWidget(phone, otpToken, countryCode, orderId);
+        const sendReferral = options?.sendReferral ?? true;
+        const result = await authApi.verifyOtpWidget(
+          phone,
+          otpToken,
+          countryCode,
+          orderId,
+          sendReferral ? referralTokenForLogin() : null,
+        );
+        if (sendReferral) clearReferral();
         setToken(result.session_token);
         set({
           token: result.session_token,

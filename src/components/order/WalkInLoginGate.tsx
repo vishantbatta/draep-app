@@ -100,11 +100,15 @@ export function WalkInLoginGate({
     setBusy(true);
     setError(null);
     try {
+      // Never send a Refer & Earn invite saved on this device: a captain may
+      // have handed it over, and their own invite must not be linked to the
+      // customer (see LoginOptions in lib/auth-store).
+      const noInvite = { sendReferral: false } as const;
       if (msg91Enabled) {
         const otpToken = await verifyOtpViaMsg91(otp);
-        await verifyOtpWidget(phone, otpToken);
+        await verifyOtpWidget(phone, otpToken, undefined, undefined, noInvite);
       } else {
-        await verifyOtp(phone, otp);
+        await verifyOtp(phone, otp, undefined, undefined, noInvite);
       }
       onVerified();
     } catch (err) {

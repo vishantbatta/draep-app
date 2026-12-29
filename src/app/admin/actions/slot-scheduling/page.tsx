@@ -16,6 +16,7 @@ const ACTION_TABS = [
   { key: "urls", label: "URLs", href: "/admin/actions/urls" },
   { key: "invoices", label: "Invoices", href: "/admin/actions/invoices" },
   { key: "promotions", label: "Promotions", href: "/admin/actions/promotions" },
+  { key: "referrals", label: "Referrals", href: "/admin/actions/referrals" },
   { key: "measurements", label: "Measurements", href: "/admin/measurements" },
   { key: "validation-rules", label: "Validation Rules", href: "/admin/catalogue/validation-rules" },
   { key: "sop-video", label: "SOP Video Generator", href: "/admin/actions/sop-video" },

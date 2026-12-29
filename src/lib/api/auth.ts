@@ -4,6 +4,7 @@
  */
 
 import { apiGet, apiPatch, apiPost } from "./client";
+import { withReferralToken } from "@/lib/referral";
 import type {
   AnonymousSessionOut,
   OtpSendOut,
@@ -36,13 +37,16 @@ export function verifyOtp(
   otp: string,
   countryCode = "+91",
   orderId?: string | null,
+  referralToken?: string | null,
 ): Promise<OtpVerifyOut> {
-  return apiPost<OtpVerifyOut>("/auth/otp/verify", {
-    phone,
-    country_code: countryCode,
-    otp,
-    order_id: orderId ?? null,
-  });
+  // referral_token is added only when there is an invite (see lib/referral)
+  return apiPost<OtpVerifyOut>(
+    "/auth/otp/verify",
+    withReferralToken(
+      { phone, country_code: countryCode, otp, order_id: orderId ?? null },
+      referralToken,
+    ),
+  );
 }
 
 /**
@@ -55,13 +59,15 @@ export function verifyOtpWidget(
   otpToken: string,
   countryCode = "+91",
   orderId?: string | null,
+  referralToken?: string | null,
 ): Promise<OtpVerifyOut> {
-  return apiPost<OtpVerifyOut>("/auth/otp/widget/verify", {
-    phone,
-    country_code: countryCode,
-    otp_token: otpToken,
-    order_id: orderId ?? null,
-  });
+  return apiPost<OtpVerifyOut>(
+    "/auth/otp/widget/verify",
+    withReferralToken(
+      { phone, country_code: countryCode, otp_token: otpToken, order_id: orderId ?? null },
+      referralToken,
+    ),
+  );
 }
 
 export function getSession(): Promise<SessionOut> {

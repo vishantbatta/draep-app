@@ -18,5 +18,6 @@ export * as tryOnApi from "./tryon";
 export * as myodApi from "./myod";
 export * as stylistApi from "./stylist";
 export * as promotionsApi from "./promotions";
+export * as referralsApi from "./referrals";
 
 export { ApiError, getToken, setToken, clearToken } from "./client";

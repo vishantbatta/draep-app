@@ -78,6 +78,8 @@ import {
   Trash,
 } from "@/components/ui/icons";
 import { ApiError, addressesApi, checkoutApi, ordersApi, promotionsApi } from "@/lib/api";
+import * as referralsApi from "@/lib/api/referrals";
+import type { WalletOut } from "@/lib/referral";
 import { Loader } from "@/components/ui/Loader";
 import { useAuthBootstrapped, useAuthStore } from "@/lib/auth-store";
 import type { GarmentOrderItemRow } from "@/lib/admin-api";
@@ -791,6 +793,103 @@ function PromoCard({
           {nudge ? <p className="mt-2 text-caption text-muted">{nudge}</p> : null}
         </>
       )}
+    </section>
+  );
+}
+
+/* ─── Draep wallet (Refer & Earn credit) ─────────────────────────────────────
+   From the customer's 2nd order the whole wallet can come off the total, as a
+   discount ("Draep wallet" row in the summary), so GST is on the reduced
+   amount. Money only leaves the wallet when the order is placed. Re-checked
+   whenever the total changes (cart or coupon edits) so the amount follows. */
+
+function WalletCard({
+  orderId,
+  recheckKey,
+  refresh,
+}: {
+  orderId: string;
+  recheckKey: string;
+  refresh: () => Promise<void>;
+}) {
+  const [wallet, setWallet] = useState<WalletOut | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const lastApplied = useRef<number | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    referralsApi
+      .orderWallet(orderId, null)
+      .then(async (w) => {
+        if (!alive) return;
+        setWallet(w);
+        const changed = lastApplied.current !== null && lastApplied.current !== w.applied_rupees;
+        lastApplied.current = w.applied_rupees;
+        if (changed) await refresh();
+      })
+      .catch(() => {}); // no wallet box is fine — checkout works without it
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- re-check only when the total changes
+  }, [orderId, recheckKey]);
+
+  if (!wallet) return null;
+  const hidden =
+    wallet.reason === "spend_off" ||
+    wallet.reason === "order_placed" ||
+    (wallet.balance_rupees <= 0 && wallet.applied_rupees <= 0);
+  if (hidden) return null;
+
+  const toggle = async (use: boolean) => {
+    setBusy(true);
+    setError(null);
+    try {
+      const w = await referralsApi.orderWallet(orderId, use);
+      setWallet(w);
+      lastApplied.current = w.applied_rupees;
+      await refresh();
+    } catch {
+      setError("Couldn't update your wallet. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const on = wallet.applied_rupees > 0;
+  return (
+    <section className="mt-3 rounded-card border border-hairline bg-chalk-white p-4 shadow-card">
+      <p className="eyebrow">Draep wallet</p>
+      <label className={`mt-2 flex items-center justify-between gap-3 ${wallet.usable ? "" : "opacity-60"}`}>
+        <span>
+          <span className="block font-semibold text-ink-navy">
+            Use my wallet ({formatPrice(wallet.balance_rupees)})
+          </span>
+          <span className="block text-caption text-muted">
+            {on
+              ? `${formatPrice(wallet.applied_rupees)} off this order`
+              : wallet.usable
+                ? "The whole balance comes off this order."
+                : wallet.message}
+          </span>
+        </span>
+        <input
+          type="checkbox"
+          className="h-5 w-5 flex-none"
+          checked={on}
+          disabled={busy || !wallet.usable}
+          onChange={(e) => void toggle(e.target.checked)}
+          aria-label="Use my Draep wallet on this order"
+        />
+      </label>
+      {busy ? (
+        <div className="mt-2">
+          <Loader size="sm" label="Updating your total" />
+        </div>
+      ) : error ? (
+        <p className="mt-2 text-caption text-error-text">{error}</p>
+      ) : null}
     </section>
   );
 }
@@ -2014,6 +2113,13 @@ function OrderDetailContent() {
         <PromoCard
           orderId={detail.id}
           appliedCodes={appliedPromoCodes(detail.applied_promo_codes, detail.applied_promo_code)}
+          refresh={refreshDetail}
+        />
+      )}
+      {canPromo && loggedIn && (
+        <WalletCard
+          orderId={detail.id}
+          recheckKey={`${detail.total_price ?? 0}|${appliedPromoCodes(detail.applied_promo_codes, detail.applied_promo_code).join(",")}`}
           refresh={refreshDetail}
         />
       )}

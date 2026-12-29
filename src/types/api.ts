@@ -45,6 +45,8 @@ export interface OtpVerifyOut {
   user: UserOut;
   active_order_id: string | null;
   expires_at: string;
+  /** True when this login linked the user to a referrer (Refer & Earn). */
+  referral_applied?: boolean;
 }
 
 export interface SessionOut {

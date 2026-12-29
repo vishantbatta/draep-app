@@ -13,6 +13,14 @@
  *
  * Only the missing fields are asked: a user with a name but no gender gets
  * just the gender chips, and vice versa.
+ *
+ * Refer & Earn: a brand-new account (no name yet) also sees an optional
+ * "Invite code" box — only when the server says invites are open for it
+ * (GET /referrals/me → invite_code_open), prefilled from an invite link
+ * opened on this phone.
+ * The code is checked (POST /referrals/claim) before the profile is saved;
+ * if it doesn't apply, the reason is shown and they can fix or clear it.
+ * Existing accounts never see the box — invites are for new accounts only.
  */
 
 import { useEffect, useState } from "react";
@@ -20,8 +28,10 @@ import { useEffect, useState } from "react";
 import { Banner } from "@/components/ui/Banner";
 import { Button } from "@/components/ui/Button";
 import { Chip } from "@/components/ui/Chip";
+import { claimReferralCode, getMyReferral } from "@/lib/api/referrals";
 import { useAuthStore, useAuthHydrated } from "@/lib/auth-store";
 import { GENDER_OPTIONS } from "@/lib/gender";
+import { clearReferral, loadReferral, normaliseInviteCode } from "@/lib/referral";
 import { strings } from "@/lib/strings";
 
 export function ProfileCompletionGate() {
@@ -38,6 +48,10 @@ export function ProfileCompletionGate() {
   const [gender, setGender] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [inviteCode, setInviteCode] = useState("");
+  const [inviteError, setInviteError] = useState<string | null>(null);
+  const [inviteApplied, setInviteApplied] = useState<string | null>(null);
+  const [inviteOpen, setInviteOpen] = useState(false);
 
   const blocked = hydrated && (needsName || needsGender);
 
@@ -49,8 +63,24 @@ export function ProfileCompletionGate() {
       setGender("");
       setBusy(false);
       setError(null);
+      setInviteCode(loadReferral()?.code ?? "");
+      setInviteError(null);
+      setInviteApplied(null);
+      setInviteOpen(false);
     }
   }, [blocked]);
+
+  // Ask once per block whether to offer the invite box; any failure → no box.
+  useEffect(() => {
+    if (!blocked || !needsName) return;
+    let alive = true;
+    getMyReferral()
+      .then((me) => alive && setInviteOpen(me.invite_code_open))
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [blocked, needsName]);
 
   if (!blocked) return null;
 
@@ -59,6 +89,24 @@ export function ProfileCompletionGate() {
     if ((needsName && !trimmed) || (needsGender && !gender)) return;
     setBusy(true);
     setError(null);
+    setInviteError(null);
+    const code = needsName && inviteOpen ? normaliseInviteCode(inviteCode) : "";
+    if (code && !inviteApplied) {
+      try {
+        const claim = await claimReferralCode(code);
+        if (!claim.applied) {
+          setInviteError(`${claim.message} Clear the box to continue without it.`);
+          setBusy(false);
+          return;
+        }
+        setInviteApplied(claim.message);
+        clearReferral();
+      } catch {
+        setInviteError("Couldn't check the invite code. Try again, or clear the box to continue.");
+        setBusy(false);
+        return;
+      }
+    }
     try {
       // Always send a full payload — fields the user wasn't asked for keep
       // their stored values through the PATCH.
@@ -116,6 +164,33 @@ export function ProfileCompletionGate() {
                   placeholder={strings.dashboard.namePlaceholder}
                   className="mt-1 min-h-[44px] w-full rounded-card border-[1.5px] border-hairline bg-chalk-white px-3 py-2.5 font-heading text-body text-ink-navy placeholder:text-muted focus:border-navy-interactive focus:outline-none"
                 />
+              </>
+            )}
+
+            {needsName && inviteOpen && (
+              <>
+                <label htmlFor="profile-gate-invite" className="mt-4 block text-caption text-muted">
+                  Invite code (optional)
+                </label>
+                <input
+                  id="profile-gate-invite"
+                  autoComplete="off"
+                  autoCapitalize="characters"
+                  spellCheck={false}
+                  maxLength={40}
+                  value={inviteCode}
+                  disabled={!!inviteApplied}
+                  onChange={(e) => {
+                    setInviteCode(e.target.value.slice(0, 40));
+                    setInviteError(null);
+                  }}
+                  placeholder="From a friend's invite"
+                  className="mt-1 min-h-[44px] w-full rounded-card border-[1.5px] border-hairline bg-chalk-white px-3 py-2.5 font-mono text-body uppercase tracking-widest text-ink-navy placeholder:font-heading placeholder:normal-case placeholder:tracking-normal placeholder:text-muted focus:border-navy-interactive focus:outline-none disabled:bg-mist-navy"
+                />
+                {inviteApplied && <p className="mt-1 text-caption text-accent-text">{inviteApplied}</p>}
+                {inviteError && (
+                  <p role="alert" className="mt-1 text-caption text-error-text">{inviteError}</p>
+                )}
               </>
             )}
 
