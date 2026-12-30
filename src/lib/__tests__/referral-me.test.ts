@@ -6,6 +6,8 @@ import {
   inviteUrl,
   shareMessage,
   showReferEarn,
+  referCardLine,
+  walletCardLine,
   type ReferralMeOut,
 } from "../referral";
 
@@ -102,5 +104,27 @@ describe("shareMessage", () => {
 describe("REFERRAL_STEPS", () => {
   it("are the four steps in order", () => {
     expect(REFERRAL_STEPS.map((s) => s.key)).toEqual(["invited", "measured", "delivered", "credit_added"]);
+  });
+});
+
+describe("profile card lines", () => {
+  it("wallet line follows the balance and the checkout switch", () => {
+    expect(walletCardLine(null)).toBe("Your Draep wallet");
+    expect(walletCardLine(me())).toBe("Earn credit by inviting friends");
+    expect(walletCardLine(me({ credit_balance_rupees: 150, credit_spend_enabled: true }))).toBe(
+      "Use it at checkout from your 2nd order",
+    );
+    expect(walletCardLine(me({ credit_balance_rupees: 150 }))).toBe("Using it at checkout is coming soon");
+  });
+
+  it("refer line explains why someone can't invite yet", () => {
+    expect(referCardLine(me({ eligible: true, reason: null, offer: OFFER }))).toBe(
+      "Invite a friend and earn ₹200 on their first order",
+    );
+    expect(referCardLine(me({ reason: "no_delivered_paid_order" }))).toBe(
+      "Opens after your first order is delivered",
+    );
+    expect(referCardLine(me({ reason: "program_off" }))).toBe("Coming soon");
+    expect(referCardLine(null)).toBe("Invite friends to Draep");
   });
 });

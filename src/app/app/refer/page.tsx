@@ -32,26 +32,11 @@ import {
   ordinal,
   referrerRewardLine,
   shareMessage,
+  shortDate,
+  KIND_LABEL,
   type ReferralInvite,
   type ReferralMeOut,
 } from "@/lib/referral";
-
-function shortDate(iso: string | null): string {
-  if (!iso) return "";
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime())
-    ? ""
-    : new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric" }).format(d);
-}
-
-const KIND_LABEL: Record<string, string> = {
-  earn: "Earned",
-  reverse: "Taken back",
-  expire: "Expired",
-  spend: "Used",
-  restore: "Given back",
-  adjust: "Adjusted",
-};
 
 export default function ReferPage() {
   const hydrated = useAuthBootstrapped();
@@ -222,7 +207,12 @@ export default function ReferPage() {
       )}
 
       <section className="mt-5 rounded-card border border-hairline bg-chalk-white p-4">
-        <p className="text-caption text-muted">Your credit</p>
+        <div className="flex items-baseline justify-between">
+          <p className="text-caption text-muted">Your credit</p>
+          <Link href="/app/wallet" className="text-caption font-semibold text-navy-interactive">
+            Open wallet
+          </Link>
+        </div>
         <p data-mono className="mt-1 font-mono text-h2 text-ink-navy">{formatPrice(me.credit_balance_rupees)}</p>
         <p className="mt-1 text-caption text-muted">
           {me.credit_spend_enabled

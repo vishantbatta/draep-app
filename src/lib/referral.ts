@@ -296,3 +296,49 @@ export interface WalletOut {
   reason: string | null;
   message: string | null;
 }
+
+// ─── shared by the wallet and refer pages ───────────────────────────────────
+
+/** "29 Dec 2026", or "" for a missing / bad date. */
+export function shortDate(iso: string | null): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime())
+    ? ""
+    : new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric" }).format(d);
+}
+
+/** Plain words for each wallet history line. */
+export const KIND_LABEL: Record<string, string> = {
+  earn: "Added",
+  reverse: "Taken back",
+  expire: "Expired",
+  spend: "Used on an order",
+  restore: "Given back",
+  adjust: "Adjusted",
+};
+
+/** The Profile tab's one-line Refer & Earn hint, for every signed-in customer. */
+export function referCardLine(me: ReferralMeOut | null): string {
+  if (!me) return "Invite friends to Draep";
+  if (me.eligible) {
+    const first = me.offer?.referrer_rewards_rupees?.[0] ?? 0;
+    return first > 0
+      ? `Invite a friend and earn ₹${first.toLocaleString("en-IN")} on their first order`
+      : "Invite friends to Draep";
+  }
+  if (me.reason === "no_delivered_paid_order") return "Opens after your first order is delivered";
+  if (me.reason === "program_off") return "Coming soon";
+  return me.message ?? "Invite friends to Draep";
+}
+
+/** The Profile tab's one-line wallet hint. */
+export function walletCardLine(me: ReferralMeOut | null): string {
+  if (!me) return "Your Draep wallet";
+  if (me.credit_balance_rupees > 0) {
+    return me.credit_spend_enabled
+      ? `Use it at checkout from your ${ordinal(me.credit_spendable_from_order)} order`
+      : "Using it at checkout is coming soon";
+  }
+  return "Earn credit by inviting friends";
+}

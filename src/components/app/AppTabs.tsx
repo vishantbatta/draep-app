@@ -835,7 +835,7 @@ function ProfileTab() {
         )}
       </header>
 
-      {/* Refer & Earn — renders nothing unless this customer can refer */}
+      {/* Draep wallet + Refer & Earn — always shown to signed-in customers */}
       {isLoggedIn && <ReferEarnCard />}
 
       {/* Anonymous → inline OTP login card */}
