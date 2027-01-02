@@ -113,13 +113,16 @@ export function updateSelection(
 }
 
 // DELETE /orders/{order_id}/selections/{component_id}
+// variationId (multi-mode items): drop only that area's row, keeping the
+// item's other areas. Omitted = reset the whole component (unchanged).
 export function resetSelection(
   orderId: string,
   componentId: string,
   garmentOrderId?: string,
+  variationId?: string,
 ): Promise<OrderOut> {
   return apiDelete<OrderOut>(`/orders/${orderId}/selections/${componentId}`, {
-    query: { garment_order_id: garmentOrderId },
+    query: { garment_order_id: garmentOrderId, variation_id: variationId },
   });
 }
 

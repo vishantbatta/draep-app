@@ -91,6 +91,17 @@ import {
   type StepOption,
 } from "@/lib/myod-steps";
 import { formatPrice } from "@/lib/pricing";
+import {
+  componentPicks,
+  hasPick,
+  isComponentMulti,
+  multiDoneLabel,
+  multiPickSummary,
+  pickTypeId,
+  removePick,
+  selectionFromPicks,
+  setPick,
+} from "@/lib/multi-pick";
 import { strings } from "@/lib/strings";
 import { garmentLabel } from "@/components/myod/GarmentPicker";
 import { track } from "@/lib/analytics";
@@ -1219,6 +1230,18 @@ export function MyodSheet({
               onSelect={handleSelectOption}
               photoGuardFor={makePhotoGuard}
               stashedPhotosFor={stashedPhotosFor}
+              estimateTotal={(componentId, draft) => {
+                // Garment total with this picker's draft in place of its
+                // saved choice — same rules as the running total.
+                const next = { ...selections };
+                if (draft) next[componentId] = draft;
+                else delete next[componentId];
+                return computeSelectionPrice(
+                  fullSteps,
+                  next,
+                  tree?.base_price ?? null,
+                ).total;
+              }}
             />
           )}
 
@@ -1917,12 +1940,19 @@ export function StepCards({
   onSelect,
   photoGuardFor,
   stashedPhotosFor,
+  estimateTotal,
 }: {
   step: DesignStep;
   selections: Selections;
   disabled: boolean;
   generating: boolean;
   onBack?: () => void;
+  /** Garment total if a picker's draft were confirmed (live estimate in
+   *  multi pickers' footers). */
+  estimateTotal?: (
+    componentId: string,
+    draft: ComponentSelection | null,
+  ) => number;
   onSelect: (componentId: string, sel: ComponentSelection | null) => void;
   /** Tap-time reference-photo guard for pickers that hold a local draft
    *  (extras). Returns true when a gate took over; `adopt` is invoked by the
@@ -1963,6 +1993,7 @@ export function StepCards({
           onSelect={onSelect}
           photoGuardFor={photoGuardFor}
           stashedPhotosFor={stashedPhotosFor}
+          estimateTotal={estimateTotal}
         />
       ) : (
         <div className="flex flex-col gap-3">
@@ -1999,11 +2030,18 @@ function ExtrasList({
   onSelect,
   photoGuardFor,
   stashedPhotosFor,
+  estimateTotal,
 }: {
   step: DesignStep;
   selections: Selections;
   disabled: boolean;
   generating: boolean;
+  /** Garment total if a picker's draft were confirmed (live estimate in
+   *  multi pickers' footers). */
+  estimateTotal?: (
+    componentId: string,
+    draft: ComponentSelection | null,
+  ) => number;
   onSelect: (componentId: string, sel: ComponentSelection | null) => void;
   photoGuardFor?: (
     componentId: string,
@@ -2068,6 +2106,11 @@ function ExtrasList({
             stashedPhotosFor={
               stashedPhotosFor
                 ? (optionId: string) => stashedPhotosFor(openComp.id, optionId)
+                : undefined
+            }
+            estimateTotal={
+              estimateTotal
+                ? (draft) => estimateTotal(openComp.id, draft)
                 : undefined
             }
             onConfirm={(sel) => {
@@ -2135,8 +2178,10 @@ function ExtrasRow({
   const pickOpts = (selection?.picks ?? [])
     .map((p) => component.options.find((o) => o.id === p.variationId))
     .filter(Boolean) as StepOption[];
-  const multiText =
-    pickOpts.length > 1
+  // Multi-area item (Jeans alteration → Length + Waist): name every area.
+  const multiText = isComponentMulti(component)
+    ? multiPickSummary(component, selection)
+    : pickOpts.length > 1
       ? `${pickOpts[0].label} +${pickOpts.length - 1} more`
       : (pickOpts[0]?.label ?? "");
   const valueText = !isSet
@@ -2567,12 +2612,16 @@ function ExtrasPicker({
   generating,
   photoGuard,
   stashedPhotosFor,
+  estimateTotal,
   onConfirm,
 }: {
   component: StepComponent;
   initialSelection: ComponentSelection | undefined;
   disabled: boolean;
   generating?: boolean;
+  /** Garment total if this draft were confirmed (multi pickers show it
+   *  live in the footer as "Estimated total"). */
+  estimateTotal?: (draft: ComponentSelection | null) => number;
   /** Stashed reference-photo preview URLs for an option of this add-on. */
   stashedPhotosFor?: (optionId: string) => string[];
   /** Tap-time reference-photo gate (core/item_images): return true when the
@@ -2629,7 +2678,15 @@ function ExtrasPicker({
       ),
     );
 
+  // Multi-area choice component (selection_mode = multi, e.g. "Jeans
+  // alteration" → Length + Waist): tapping an area adds it, tapping again
+  // removes it; one exact alteration per area. Placement / axis / toggle
+  // add-ons keep their own flows; single components are unchanged.
+  const componentMulti = !placementFlat && isComponentMulti(component);
+
   const [draft, setDraft] = useState<ComponentSelection | null>(() => {
+    // Multi: start from the saved picks only — never pre-pick a default.
+    if (componentMulti) return selectionFromPicks(componentPicks(initialSelection));
     const base = initialSelection
       ? { ...initialSelection }
       : isToggle
@@ -3095,7 +3152,9 @@ function ExtrasPicker({
   // variation + a type bottom-sheet for variations with types — the
   // Latkan-style list.
   const selectedId = draft?.variationId;
-  const canConfirm = !!draft;
+  // Multi: Done is always available — zero picks clears the item.
+  const canConfirm = componentMulti || !!draft;
+  const multiCount = componentMulti ? componentPicks(draft).length : 0;
 
   return (
     <>
@@ -3103,9 +3162,13 @@ function ExtrasPicker({
         {component.options.map((opt) => {
           const selected = placementFlat
             ? !!draft?.picks?.some((p) => p.variationId === opt.id)
-            : opt.id === selectedId;
+            : componentMulti
+              ? hasPick(draft, opt.id)
+              : opt.id === selectedId;
           const chosenSub = opt.subOptions?.find(
-            (s) => s.id === draft?.variationTypeId,
+            (s) =>
+              s.id ===
+              (componentMulti ? pickTypeId(draft, opt.id) : draft?.variationTypeId),
           );
           return (
             <div
@@ -3117,8 +3180,9 @@ function ExtrasPicker({
                   : "border-hairline bg-chalk-white shadow-card active:border-navy-interactive active:shadow-brand")
               }
             >
+              {/* Tick on the picture's corner (left), never over the price. */}
               {selected && (
-                <span aria-hidden className="absolute right-2 top-2 z-10">
+                <span aria-hidden className="absolute left-2 top-2 z-10">
                   {generating ? (
                     <BrandSpinner size={18} />
                   ) : (
@@ -3172,6 +3236,24 @@ function ExtrasPicker({
                     ) {
                       return;
                     }
+                    setDraft(sel);
+                    return;
+                  }
+                  // Multi-area: a picked area comes out on tap (the others
+                  // stay); an unpicked one goes in — through its type
+                  // sheet when it has exact alterations.
+                  if (componentMulti) {
+                    if (hasPick(draft, opt.id)) {
+                      // Removing an area needs no photos.
+                      setDraft((d) => removePick(d, opt.id));
+                      return;
+                    }
+                    if (opt.subOptions?.length) {
+                      setTypeOpt(opt);
+                      return;
+                    }
+                    const sel = setPick(draft, opt.id);
+                    if (photoGuard?.(sel, (s) => setDraft(s))) return;
                     setDraft(sel);
                     return;
                   }
@@ -3265,10 +3347,26 @@ function ExtrasPicker({
         <TypeSheet
           variationLabel={typeOpt.label}
           subs={typeOpt.subOptions}
-          selectedId={draft?.variationTypeId}
+          selectedId={
+            componentMulti
+              ? pickTypeId(draft, typeOpt.id)
+              : draft?.variationTypeId
+          }
           disabled={disabled}
           onClose={() => setTypeOpt(null)}
           onPick={(subId) => {
+            if (componentMulti) {
+              // Adds the area with this exact alteration (or swaps the
+              // area's alteration) — the other areas stay.
+              const sel = setPick(draft, typeOpt.id, subId);
+              if (photoGuard?.(sel, (s) => setDraft(s))) {
+                setTypeOpt(null);
+                return;
+              }
+              setDraft(sel);
+              setTypeOpt(null);
+              return;
+            }
             const sel: ComponentSelection = {
               variationId: typeOpt.id,
               variationTypeId: subId,
@@ -3300,7 +3398,10 @@ function ExtrasPicker({
             if (photoGuard?.(draft, (s) => onConfirm(s))) return;
             onConfirm(draft);
           }}
-        confirmLabel={strings.myod.done}
+        confirmLabel={multiDoneLabel(strings.myod.done, multiCount, componentMulti)}
+        estimate={
+          componentMulti && estimateTotal ? estimateTotal(draft) : undefined
+        }
       />
     </>
   );
@@ -3315,11 +3416,14 @@ function PickerFooter({
   canConfirm,
   onConfirm,
   confirmLabel,
+  estimate,
   placementProps,
 }: {
   canConfirm: boolean;
   onConfirm: () => void;
   confirmLabel: string;
+  /** Optional live "Estimated total" shown beside the confirm button. */
+  estimate?: number;
   placementProps?: {
     placements: string[];
     value?: string;
@@ -3360,7 +3464,22 @@ function PickerFooter({
           })}
         </div>
       )}
-      <div className="flex items-center justify-end">
+      <div
+        className={
+          "flex items-center gap-3 " +
+          (estimate != null ? "justify-between" : "justify-end")
+        }
+      >
+        {estimate != null && (
+          <span className="flex min-w-0 flex-col leading-tight">
+            <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-muted">
+              Estimated total
+            </span>
+            <span className="text-body font-semibold text-ink-navy">
+              {formatPrice(estimate)}
+            </span>
+          </span>
+        )}
         <button
           type="button"
           onClick={onConfirm}
@@ -3543,8 +3662,9 @@ function ComponentCards({
                   : "border-hairline bg-chalk-white shadow-card active:border-navy-interactive active:shadow-brand")
               }
             >
+              {/* Tick on the picture's corner (left), never over the price. */}
               {selected && (
-                <span aria-hidden className="absolute right-2 top-2 z-10">
+                <span aria-hidden className="absolute left-2 top-2 z-10">
                   {generating ? (
                     <BrandSpinner size={16} />
                   ) : (

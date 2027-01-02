@@ -533,9 +533,14 @@ function makeCustomerPersistence(
         );
         return st?.item_id ?? null;
       }
-      const sel = (res.selections ?? []).find(
+      // A multi-mode item holds one row per area — prefer the row of THIS
+      // area, else (single items) the component's row.
+      const compSels = (res.selections ?? []).filter(
         (s) => s.component_id === payload.garment_style_component_id,
       );
+      const sel =
+        compSels.find((s) => s.variation_id === payload.variation_id) ??
+        compSels[0];
       return sel?.item_id ?? null;
     };
 
@@ -567,7 +572,7 @@ function makeCustomerPersistence(
   };
 
   return {
-    async deleteRow(item) {
+    async deleteRow(item, opts) {
       if (item.type === "add_on") {
         await ordersApi.removeAddon(
           orderId,
@@ -580,10 +585,13 @@ function makeCustomerPersistence(
         // component to its catalog default, the closest safe outcome. (The
         // sheet only emits this op for server rows with no counterpart in
         // the current tree, so it rarely fires.)
+        // Multi-mode item: drop ONLY this area's row (the backend keeps
+        // the item's other areas and re-seeds nothing).
         await ordersApi.resetSelection(
           orderId,
           item.garment_style_component_id ?? "",
           garmentOrderId,
+          opts?.multi ? (item.variation_id ?? undefined) : undefined,
         );
       }
     },

@@ -53,6 +53,16 @@ import {
 } from "@/lib/admin-api";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import {
+  diffByKey,
+  isMultiComponent,
+  seedItemPicks,
+  setSheetPickType,
+  sheetPicksTotal,
+  toggleSheetPick,
+  variationRowKey,
+  type SheetPick,
+} from "@/lib/selection-sheet-multi";
+import {
   PHOTO_STASH_MAX,
   PhotoGateSheet,
   addonStashKey,
@@ -128,7 +138,12 @@ export type SelectionSeedItem = Pick<
  * customer auth) so the identical sheet + UX serves both audiences.
  */
 export interface SelectionRowPersistence {
-  deleteRow(item: GarmentOrderItemRow): Promise<void>;
+  /** `multi`: the row is one area of a multi-mode item — drop only it,
+   *  keeping the item's other areas. */
+  deleteRow(
+    item: GarmentOrderItemRow,
+    opts?: { multi?: boolean },
+  ): Promise<void>;
   createRow(payload: Record<string, unknown>): Promise<GarmentOrderItemRow>;
   updateRow(
     existing: GarmentOrderItemRow,
@@ -256,6 +271,24 @@ function normalizePlacement(
 ): string | null {
   if (Array.isArray(p)) return p[0] ?? null;
   return p ?? null;
+}
+
+/** Save-diff key of a row / desired item: one per single item, one per
+ *  (multi item, area), one per (add-on, placement). */
+function rowKey(
+  it: Pick<
+    GarmentOrderItemRow,
+    "type" | "garment_style_component_id" | "variation_id" | "addon_id"
+  > & { placement: string | string[] | null | undefined },
+  multiIds: Set<string>,
+): string {
+  return it.type === "variation"
+    ? variationRowKey(
+        it.garment_style_component_id,
+        it.variation_id,
+        multiIds.has(it.garment_style_component_id ?? ""),
+      )
+    : `add_on:${it.addon_id}:${normalizePlacement(it.placement) ?? ""}`;
 }
 
 /**
@@ -535,6 +568,18 @@ export function GarmentSelectionSheet({
   const [componentSelections, setComponentSelections] = useState<
     Record<string, ComponentSelection>
   >({});
+  // Multi-mode items (selection_mode = multi): every picked area, one saved
+  // row each. These components are NOT in componentSelections.
+  const [multiPicks, setMultiPicks] = useState<Record<string, SheetPick[]>>(
+    {},
+  );
+  const multiIds = useMemo(
+    () =>
+      new Set(
+        (tree?.components ?? []).filter(isMultiComponent).map((c) => c.id),
+      ),
+    [tree],
+  );
 
   // Per-addon selections: addonId → selection
   const [addonSelections, setAddonSelections] = useState<
@@ -642,40 +687,26 @@ export function GarmentSelectionSheet({
         }
 
         // Initialise component selections from the seeded items / defaults.
+        // Initialise component selections from the saved rows. Required
+        // items with nothing saved get their default (unchanged); optional
+        // items with nothing saved stay empty (see seedItemPicks).
         const nextComps: Record<string, ComponentSelection> = {};
+        const nextMulti: Record<string, SheetPick[]> = {};
+        const fresh = draftMode && rows.length === 0;
         for (const comp of t.components) {
-          const existing = rows.find(
-            (it) =>
-              it.type === "variation" &&
-              it.garment_style_component_id === comp.id,
-          );
-          if (existing && existing.variation_id) {
+          const picks = seedItemPicks(comp, rows, fresh);
+          if (isMultiComponent(comp)) {
+            nextMulti[comp.id] = picks;
+          } else if (picks[0]) {
             nextComps[comp.id] = {
               componentId: comp.id,
-              variationId: existing.variation_id,
-              variationTypeId: existing.variation_type_id ?? null,
-            };
-          } else if (comp.default_variation_id) {
-            const defVar = comp.variations.find(
-              (v) => v.id === comp.default_variation_id,
-            );
-            nextComps[comp.id] = {
-              componentId: comp.id,
-              variationId: comp.default_variation_id,
-              variationTypeId:
-                defVar?.default_type_id ?? defVar?.variation_types[0]?.id ?? null,
-            };
-          } else if (comp.variations.length > 0) {
-            const v0 = comp.variations[0];
-            nextComps[comp.id] = {
-              componentId: comp.id,
-              variationId: v0.id,
-              variationTypeId:
-                v0.default_type_id ?? v0.variation_types[0]?.id ?? null,
+              variationId: picks[0].variationId,
+              variationTypeId: picks[0].variationTypeId,
             };
           }
         }
         setComponentSelections(nextComps);
+        setMultiPicks(nextMulti);
 
         // Initialise addon selections from the seeded items / defaults.
         // One slot per existing (addon, placement) item — the same add-on
@@ -744,6 +775,10 @@ export function GarmentSelectionSheet({
     // Components: ADDITIVE — variation price + selected type price (B2 + C),
     // matching the backend (pricing._resolve_variation_price).
     for (const comp of tree.components) {
+      if (multiIds.has(comp.id)) {
+        total += sheetPicksTotal(comp, multiPicks[comp.id] ?? []);
+        continue;
+      }
       const sel = componentSelections[comp.id];
       if (!sel) continue;
       const v = comp.variations.find((x) => x.id === sel.variationId);
@@ -770,17 +805,22 @@ export function GarmentSelectionSheet({
     }
 
     return total;
-  }, [tree, componentSelections, addonSelections, basePrice]);
+  }, [tree, componentSelections, multiPicks, multiIds, addonSelections, basePrice]);
 
   // ── Build the "desired items" array from current selections ───────────
   const desiredItems: DraftItem[] = useMemo(() => {
     if (!tree) return [];
     const items: DraftItem[] = [];
 
-    // Components → variation items
+    // Components → variation items (multi items: one per picked area)
     for (const comp of tree.components) {
-      const sel = componentSelections[comp.id];
-      if (!sel) continue;
+      const compSels: { variationId: string; variationTypeId: string | null }[] =
+        multiIds.has(comp.id)
+          ? (multiPicks[comp.id] ?? [])
+          : componentSelections[comp.id]
+            ? [componentSelections[comp.id]]
+            : [];
+      for (const sel of compSels) {
       const v = comp.variations.find((x) => x.id === sel.variationId);
       if (!v) continue;
       const vt = sel.variationTypeId
@@ -805,6 +845,7 @@ export function GarmentSelectionSheet({
             : (v.price ?? 0) + (vt?.price ?? 0),
         label_snapshot: buildLabelSnapshot(compLabel, varLabel, vtLabel),
       });
+      }
     }
 
     // Add-ons → one add_on item per placement slot (only enabled). A slot on
@@ -834,33 +875,19 @@ export function GarmentSelectionSheet({
     }
 
     return items;
-  }, [tree, componentSelections, addonSelections]);
+  }, [tree, componentSelections, multiPicks, multiIds, addonSelections]);
 
   // ── Persist-mode diff: how many row writes a save would perform ────────
   const changeCount = useMemo(() => {
     if (!tree || draftMode) return 0;
-    const desiredKey = (d: DraftItem) =>
-      d.type === "variation"
-        ? `variation:${d.garment_style_component_id}`
-        : `add_on:${d.addon_id}:${d.placement?.[0] ?? ""}`;
-    const existingKey = (it: GarmentOrderItemRow) =>
-      it.type === "variation"
-        ? `variation:${it.garment_style_component_id}`
-        : `add_on:${it.addon_id}:${normalizePlacement(it.placement) ?? ""}`;
-    const existingByKey = new Map(
-      existingItems.map((it) => [existingKey(it), it] as const),
+    const { remove, create, keep } = diffByKey(
+      existingItems,
+      desiredItems,
+      (it) => rowKey(it, multiIds),
+      (d) => rowKey(d, multiIds),
     );
-    const desiredKeys = new Set(desiredItems.map(desiredKey));
-    let n = 0;
-    for (const it of existingItems) {
-      if (!desiredKeys.has(existingKey(it))) n++;
-    }
-    for (const d of desiredItems) {
-      const existing = existingByKey.get(desiredKey(d));
-      if (!existing) {
-        n++;
-        continue;
-      }
+    let n = remove.length + create.length;
+    for (const { existing, desired: d } of keep) {
       if (
         existing.variation_id !== d.variation_id ||
         existing.variation_type_id !== d.variation_type_id ||
@@ -872,7 +899,7 @@ export function GarmentSelectionSheet({
       }
     }
     return n;
-  }, [tree, draftMode, desiredItems, existingItems]);
+  }, [tree, draftMode, desiredItems, existingItems, multiIds]);
 
   // ── An enabled add-on with variations must have a variation chosen on
   //    every slot before save/apply (blocks silently dropping a slot). ────
@@ -963,6 +990,77 @@ export function GarmentSelectionSheet({
       return;
     }
     applyVariationType(componentId, variationId, variationTypeId);
+  }
+
+  // ── Multi-mode items: add / remove one area at a time ─────────────────
+
+  /** Tap an area of a multi item: picked → removed (the other areas stay);
+   *  unpicked → added with its default exact alteration (photo-gated). */
+  function toggleMultiVariation(componentId: string, variationId: string) {
+    if (readOnly) return;
+    const comp = tree?.components.find((c) => c.id === componentId);
+    const v = comp?.variations.find((x) => x.id === variationId);
+    const firstTypeId =
+      v?.default_type_id ?? v?.variation_types[0]?.id ?? null;
+    const apply = () => {
+      setTouched(true);
+      setMultiPicks((prev) => ({
+        ...prev,
+        [componentId]: toggleSheetPick(
+          prev[componentId] ?? [],
+          variationId,
+          firstTypeId,
+        ),
+      }));
+    };
+    const picked = (multiPicks[componentId] ?? []).some(
+      (p) => p.variationId === variationId,
+    );
+    // Removing an area needs no photos.
+    if (!picked) {
+      const req = variationPhotoReq(componentId, v, firstTypeId);
+      if (
+        req &&
+        (photoStash[req.key]?.length ?? 0) < req.min &&
+        existingImagesFor(existingItems, req.key) < req.min
+      ) {
+        gateChain([req], apply);
+        return;
+      }
+    }
+    apply();
+  }
+
+  /** Pick the exact alteration inside one area of a multi item. */
+  function selectMultiType(
+    componentId: string,
+    variationId: string,
+    variationTypeId: string,
+  ) {
+    if (readOnly) return;
+    const comp = tree?.components.find((c) => c.id === componentId);
+    const v = comp?.variations.find((x) => x.id === variationId);
+    const apply = () => {
+      setTouched(true);
+      setMultiPicks((prev) => ({
+        ...prev,
+        [componentId]: setSheetPickType(
+          prev[componentId] ?? [],
+          variationId,
+          variationTypeId,
+        ),
+      }));
+    };
+    const req = variationPhotoReq(componentId, v, variationTypeId);
+    if (
+      req &&
+      (photoStash[req.key]?.length ?? 0) < req.min &&
+      existingImagesFor(existingItems, req.key) < req.min
+    ) {
+      gateChain([req], apply);
+      return;
+    }
+    apply();
   }
 
   /** Default variation for a new slot: the add-on default when it is valid
@@ -1129,29 +1227,34 @@ export function GarmentSelectionSheet({
 
     try {
       // Diff against existing items.
-      // Match key: one item per component / per (add-on, placement).
-      const desiredKey = (d: DraftItem) =>
-        d.type === "variation"
-          ? `variation:${d.garment_style_component_id}`
-          : `add_on:${d.addon_id}:${d.placement?.[0] ?? ""}`;
-      const existingKey = (it: GarmentOrderItemRow) =>
-        it.type === "variation"
-          ? `variation:${it.garment_style_component_id}`
-          : `add_on:${it.addon_id}:${normalizePlacement(it.placement) ?? ""}`;
-
+      // Match key: one item per single component / per (multi component,
+      // area) / per (add-on, placement).
+      const existingByKey = new Map<string, GarmentOrderItemRow>();
+      for (const it of existingItems) {
+        const k = rowKey(it, multiIds);
+        if (!existingByKey.has(k)) existingByKey.set(k, it);
+      }
       const findExisting = (d: DraftItem) =>
-        existingItems.find((it) => existingKey(it) === desiredKey(d));
+        existingByKey.get(rowKey(d, multiIds));
 
-      const desiredKeys = new Set(desiredItems.map(desiredKey));
+      const { remove } = diffByKey(
+        existingItems,
+        desiredItems,
+        (it) => rowKey(it, multiIds),
+        (d) => rowKey(d, multiIds),
+      );
 
       const updatedItems: GarmentOrderItemRow[] = [];
       const rowOps = persistence ?? adminTablePersistence;
 
-      // 1. Delete items that are no longer desired
-      for (const it of existingItems) {
-        if (!desiredKeys.has(existingKey(it))) {
-          await rowOps.deleteRow(it);
-        }
+      // 1. Delete items that are no longer desired (a removed area of a
+      //    multi item drops only its own row)
+      for (const it of remove) {
+        await rowOps.deleteRow(it, {
+          multi:
+            it.type === "variation" &&
+            multiIds.has(it.garment_style_component_id ?? ""),
+        });
       }
 
       // 2. Create or update desired items
@@ -1224,7 +1327,7 @@ export function GarmentSelectionSheet({
     } finally {
       setSaving(false);
     }
-  }, [tree, desiredItems, existingItems, garmentOrderId, onSaveComplete, persistence, uploadItemPhotos, photoStash]);
+  }, [tree, desiredItems, existingItems, garmentOrderId, onSaveComplete, persistence, uploadItemPhotos, photoStash, multiIds]);
 
   /** Draft mode: hand the parent the desired items + total + stashed
    *  photos (keyed by future-row identity), then close. */
@@ -1329,6 +1432,105 @@ export function GarmentSelectionSheet({
             <>
           {/* ── Components: one card per part, variation pills ────────── */}
           {tree.components.map((comp) => {
+            if (multiIds.has(comp.id)) {
+              const picks = multiPicks[comp.id] ?? [];
+              return (
+                <div
+                  key={comp.id}
+                  className="space-y-2 rounded-card border border-hairline bg-chalk-white px-3 py-3"
+                >
+                  <div className="flex items-baseline justify-between gap-2">
+                    <p className="text-eyebrow uppercase tracking-wider text-accent-text">
+                      {catalogLabel(comp.labels, comp.id)}
+                    </p>
+                    <span className="text-[11px] font-medium text-muted">
+                      {picks.length > 0
+                        ? `${picks.length} selected · tap to add or remove`
+                        : "None selected · tap to add"}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {comp.variations.map((v) => {
+                      const isActive = picks.some((p) => p.variationId === v.id);
+                      return (
+                        <button
+                          key={v.id}
+                          aria-pressed={isActive}
+                          onClick={() => toggleMultiVariation(comp.id, v.id)}
+                          className={`tap rounded-pill px-3 py-1.5 text-caption font-medium transition ${
+                            isActive
+                              ? "bg-ink-navy text-chalk-white shadow-card"
+                              : "border border-hairline-strong bg-chalk-white text-ink-navy"
+                          }`}
+                        >
+                          {isActive && <span aria-hidden>✓ </span>}
+                          {catalogLabel(v.labels, v.id)}
+                          {v.price != null && (
+                            <span className={isActive ? "opacity-80" : "text-muted"}>
+                              {" "}
+                              +{formatPrice(v.price)}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                    {comp.variations.length === 0 && (
+                      <span className="text-caption text-muted">
+                        No alternatives configured.
+                      </span>
+                    )}
+                  </div>
+
+                  {/* One block per picked area: its photos + exact alteration */}
+                  {picks.map((p) => {
+                    const pv = comp.variations.find((v) => v.id === p.variationId);
+                    if (!pv) return null;
+                    const key = compStashKey(comp.id, pv.id, p.variationTypeId);
+                    return (
+                      <div key={pv.id} className="space-y-1">
+                        <PhotoPreviewStrip
+                          saved={savedImagesFor(existingItems, key)}
+                          stashed={photoStash[key] ?? []}
+                        />
+                        {pv.variation_types.length > 0 && (
+                          <>
+                            <p className="text-[11px] font-medium text-muted">
+                              {catalogLabel(pv.labels, pv.id)} · Type
+                            </p>
+                            <div className="flex flex-wrap gap-1.5">
+                              {pv.variation_types.map((vt) => {
+                                const isActive = p.variationTypeId === vt.id;
+                                return (
+                                  <button
+                                    key={vt.id}
+                                    onClick={() =>
+                                      selectMultiType(comp.id, pv.id, vt.id)
+                                    }
+                                    className={`tap rounded-pill px-3 py-1 text-[12px] font-medium transition ${
+                                      isActive
+                                        ? "bg-ink-navy text-chalk-white shadow-card"
+                                        : "border border-hairline-strong bg-chalk-white text-ink-navy"
+                                    }`}
+                                  >
+                                    {catalogLabel(vt.labels, vt.id)}
+                                    {vt.price != null && (
+                                      <span className={isActive ? "opacity-80" : "text-muted"}>
+                                        {" "}
+                                        +{formatPrice(vt.price)}
+                                      </span>
+                                    )}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              );
+            }
             const sel = componentSelections[comp.id];
             const selectedVar = sel
               ? comp.variations.find((v) => v.id === sel.variationId)

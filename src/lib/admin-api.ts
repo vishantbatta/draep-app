@@ -1537,6 +1537,8 @@ export interface CatalogComponent {
   asset_urls: string[] | null;
   priority_order: number | null;
   importance: string | null;
+  /** 'single' (NULL = single) | 'multi' — several areas on one item. */
+  selection_mode?: string | null;
   default_variation_id: string | null;
   variations: CatalogVariation[];
 }
